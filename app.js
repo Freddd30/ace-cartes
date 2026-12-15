@@ -12,17 +12,84 @@ const store = {
   }
 };
 
+/* Répétition espacée (boîtes de Leitner) : plus la boîte est haute, plus la carte revient tard. */
+const DAY = 86400000;
+const INTERVALS = [0, 1, 3, 7, 14];   // jours avant le prochain passage, par boîte
+const MASTERED_BOX = 3;
+
+/* Ancien format (v1) : 'known' / 'review'. */
+function migrate(saved) {
+  const out = {};
+  for (const [id, v] of Object.entries(saved)) {
+    out[id] = typeof v === 'string'
+      ? (v === 'known' ? { box: 2, due: Date.now() + 3 * DAY } : { box: 0, due: 0 })
+      : v;
+  }
+  return out;
+}
+
 const state = {
   mode: 'glossary',
   domain: 'all',
-  progress: store.get('progress', {}),   // { idTerme: 'known' | 'review' }
+  progress: migrate(store.get('progress', {})),
   queue: [],
-  index: 0
+  index: 0,
+  requeued: new Set()
 };
 
 const domainById = Object.fromEntries(DOMAINS.map(d => [d.id, d]));
 const inDomain = () => TERMS.filter(t => state.domain === 'all' || t.domain === state.domain);
 const normalize = s => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').replace(/’/g, "'").toLowerCase();
+const isDue = t => { const p = state.progress[t.id]; return !p || p.due <= Date.now(); };
+const isMastered = t => (state.progress[t.id]?.box ?? -1) >= MASTERED_BOX;
+const isReview = t => state.progress[t.id]?.box === 0;
+
+function element(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+/* ---------- Mot à mot et prononciation ---------- */
+function partsOf(en) {
+  const raw = PARTS[en];
+  if (!raw) return [];
+  return raw.split('|').map(piece => {
+    const i = piece.indexOf('=');
+    return [piece.slice(0, i), piece.slice(i + 1)];
+  });
+}
+
+function chips(pairs) {
+  const wrap = element('span', 'parts');
+  for (const [word, meaning] of pairs) {
+    const chip = element('span', 'wp');
+    const b = element('b', '', word);
+    b.lang = 'en';
+    chip.append(b, element('i', '', meaning));
+    wrap.append(chip);
+  }
+  return wrap;
+}
+
+const canSpeak = 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
+function speak(text) {
+  if (!canSpeak) return;
+  speechSynthesis.cancel();
+  const utterance = new SpeechSynthesisUtterance(text);
+  utterance.lang = 'en-US';
+  utterance.rate = 0.85;
+  speechSynthesis.speak(utterance);
+}
+
+function speakButton(text) {
+  const button = element('button', 'speak', '🔊');
+  button.type = 'button';
+  button.setAttribute('aria-label', 'Écouter : ' + text);
+  button.onclick = () => speak(text);
+  return button;
+}
 
 /* ---------- Thème ---------- */
 function applyTheme(theme) {
@@ -37,28 +104,27 @@ $('theme').onclick = () => {
 };
 
 /* ---------- Glossaire ---------- */
-function element(tag, className, text) {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  node.textContent = text;
-  return node;
-}
-
 function renderGlossary() {
   const words = normalize($('search').value).split(/\s+/).filter(Boolean);
   const results = inDomain().filter(t => {
-    const haystack = normalize(`${t.en} ${t.fr} ${t.use}`);
+    const meanings = partsOf(t.en).map(p => p.join(' ')).join(' ');
+    const haystack = normalize(`${t.en} ${t.fr} ${t.use} ${meanings}`);
     return words.every(w => haystack.includes(w));
   });
   $('list').replaceChildren(...results.map(t => {
     const li = document.createElement('li');
+    const title = element('h2', '', t.en);
+    title.lang = 'en';
+    const row = element('div', 'term-row');
+    row.append(title);
+    if (canSpeak) row.append(speakButton(t.en));
     li.append(
       element('span', 'tag', domainById[t.domain].short),
-      element('h2', '', t.en),
+      row,
       element('p', 'fr', t.fr),
+      chips(partsOf(t.en)),
       element('p', '', t.use)
     );
-    li.querySelector('h2').lang = 'en';
     return li;
   }));
   $('count').textContent = results.length
@@ -76,23 +142,24 @@ function shuffle(items) {
   return items;
 }
 
-/* Série : les cartes non maîtrisées du domaine (ou seulement « À revoir »). */
+/* Série du jour : cartes « à revoir » d'abord, puis nouvelles, puis cartes arrivées à échéance. */
 function buildQueue() {
   const onlyReview = $('only-review').checked;
-  state.queue = shuffle(inDomain().filter(t =>
-    onlyReview ? state.progress[t.id] === 'review' : state.progress[t.id] !== 'known'
-  ));
+  const rank = t => { const p = state.progress[t.id]; return p ? p.box : 0.5; };
+  state.queue = shuffle(inDomain().filter(t => onlyReview ? isReview(t) : isDue(t)))
+    .sort((a, b) => rank(a) - rank(b));
   state.index = 0;
+  state.requeued = new Set();
   renderCard();
 }
 
 function renderStats() {
   const terms = inDomain();
-  const known = terms.filter(t => state.progress[t.id] === 'known').length;
-  const review = terms.filter(t => state.progress[t.id] === 'review').length;
-  $('progress-fill').style.width = `${terms.length ? (known / terms.length) * 100 : 0}%`;
+  const mastered = terms.filter(isMastered).length;
+  const review = terms.filter(isReview).length;
+  $('progress-fill').style.width = `${terms.length ? (mastered / terms.length) * 100 : 0}%`;
   const position = state.index < state.queue.length ? ` · carte ${state.index + 1}/${state.queue.length}` : '';
-  $('stats').textContent = `${known}/${terms.length} maîtrisés · ${review} à revoir${position}`;
+  $('stats').textContent = `${mastered}/${terms.length} maîtrisés · ${review} à revoir${position}`;
 }
 
 function renderCard() {
@@ -102,24 +169,31 @@ function renderCard() {
   card.classList.add('no-anim');
   card.classList.remove('flipped');
   card.hidden = $('answers').hidden = !term;
+  $('speak-card').hidden = !term || !canSpeak;
   $('done').hidden = !!term;
   renderStats();
 
   if (!term) {
-    const remaining = inDomain().filter(t => state.progress[t.id] !== 'known').length;
+    const upcoming = inDomain().filter(t => !isDue(t)).length;
     $('done-text').textContent = $('only-review').checked
-      ? 'Aucune autre carte « À revoir » dans cette série.'
-      : remaining ? `Série terminée. Encore ${remaining} carte(s) à maîtriser.` : 'Bravo, tout est maîtrisé dans ce domaine !';
-    $('restart').hidden = !$('only-review').checked && !remaining;
+      ? 'Aucune carte « À revoir » pour le moment.'
+      : upcoming
+        ? `Série terminée. ${upcoming} carte(s) reviendront les prochains jours, au bon moment pour la mémoire.`
+        : 'Tout est terminé pour ce domaine.';
     return;
   }
 
   const reverse = $('reverse').checked;
   const label = domainById[term.domain].short;
+  const parts = chips(partsOf(term.en));
   $('front-tag').textContent = `${label} · ${reverse ? 'Français' : 'English'}`;
   $('back-tag').textContent = `${label} · ${reverse ? 'English' : 'Français'}`;
   $('front-text').textContent = reverse ? term.fr : term.en;
+  $('front-text').lang = reverse ? 'fr' : 'en';
+  $('front-parts').replaceChildren();
   $('back-text').textContent = reverse ? term.en : term.fr;
+  $('back-text').lang = reverse ? 'en' : 'fr';
+  $('back-parts').replaceChildren(parts);
   $('back-use').textContent = term.use;
   setFace(false);
   void card.offsetWidth;
@@ -133,18 +207,26 @@ function setFace(flipped) {
   document.querySelector('.back').setAttribute('aria-hidden', !flipped);
 }
 
-function grade(value) {
+function grade(known) {
   const term = state.queue[state.index];
   if (!term) return;
-  state.progress[term.id] = value;
+  const previous = state.progress[term.id];
+  const box = known ? (previous ? Math.min(previous.box + 1, INTERVALS.length - 1) : 2) : 0;
+  state.progress[term.id] = { box, due: Date.now() + INTERVALS[box] * DAY };
   store.set('progress', state.progress);
+  /* Une carte ratée revient quelques cartes plus loin, une seule fois par série. */
+  if (!known && !state.requeued.has(term.id)) {
+    state.requeued.add(term.id);
+    state.queue.splice(Math.min(state.index + 5, state.queue.length), 0, term);
+  }
   state.index++;
   renderCard();
 }
 
 $('card').onclick = () => setFace(!$('card').classList.contains('flipped'));
-$('know').onclick = () => grade('known');
-$('review').onclick = () => grade('review');
+$('know').onclick = () => grade(true);
+$('review').onclick = () => grade(false);
+$('speak-card').onclick = () => { const t = state.queue[state.index]; if (t) speak(t.en); };
 $('restart').onclick = buildQueue;
 $('shuffle').onclick = buildQueue;
 $('reverse').onchange = renderCard;
@@ -159,19 +241,57 @@ $('reset').onclick = () => {
 
 document.addEventListener('keydown', e => {
   if (state.mode !== 'cards' || e.target.tagName === 'INPUT') return;
-  if (e.key === 'ArrowRight') grade('known');
-  if (e.key === 'ArrowLeft') grade('review');
+  if (e.key === 'ArrowRight') grade(true);
+  if (e.key === 'ArrowLeft') grade(false);
 });
+
+/* ---------- Lire l'examen ---------- */
+function renderExam() {
+  const q = normalize($('exam-search').value).trim();
+  const sentences = SENTENCES.filter(s => {
+    const text = s.chunks.map(c => c.join(' ')).join(' ') + ' ' + s.fr;
+    return !q || normalize(text).includes(q);
+  });
+  const words = EXAM_WORDS.filter(w => !q || normalize(w.join(' ')).includes(q));
+
+  $('sentences').replaceChildren(...sentences.map(s => {
+    const li = document.createElement('li');
+    const english = s.chunks.map(c => c[0]).join(' ');
+    const row = element('div', 'term-row');
+    row.append(chips(s.chunks));
+    if (canSpeak) row.append(speakButton(english));
+    li.append(row, element('p', 'natural', s.fr));
+    return li;
+  }));
+  if (!sentences.length) $('sentences').replaceChildren(element('li', 'muted', 'Aucune phrase trouvée.'));
+
+  $('exam-words').replaceChildren(...words.map(([en, fr, note]) => {
+    const li = document.createElement('li');
+    const line = element('div');
+    const b = element('span', 'en', en);
+    b.lang = 'en';
+    line.append(b, element('span', 'fr-word', fr));
+    li.append(line);
+    if (note) li.append(element('p', 'muted note', note));
+    return li;
+  }));
+  if (!words.length) $('exam-words').replaceChildren(element('li', 'muted', 'Aucun mot trouvé.'));
+}
+$('exam-search').oninput = renderExam;
 
 /* ---------- Modes et filtres ---------- */
 function refresh() {
-  if (state.mode === 'cards') buildQueue(); else renderGlossary();
+  if (state.mode === 'cards') buildQueue();
+  else if (state.mode === 'exam') renderExam();
+  else renderGlossary();
 }
 
 function setMode(mode) {
   state.mode = mode;
   $('glossary').hidden = mode !== 'glossary';
   $('cards').hidden = mode !== 'cards';
+  $('exam').hidden = mode !== 'exam';
+  $('filters').hidden = mode === 'exam';
   document.querySelectorAll('.tabs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === mode));
   refresh();
   scrollTo(0, 0);

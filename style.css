@@ -82,3 +82,22 @@ main { padding: 16px max(16px, env(safe-area-inset-right)) calc(32px + env(safe-
   background: var(--surface); border: 1px solid var(--accent); border-radius: 14px; padding: 10px 14px;
 }
 @media (prefers-reduced-motion: reduce) { .card-inner, #progress-fill { transition: none; } }
+
+/* ---- v2 : mot à mot, examen ---- */
+.tabs { grid-template-columns: repeat(3, 1fr); }
+.tabs button { font-size: .875rem; padding: 0 4px; }
+.parts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.card .parts { justify-content: center; margin-top: 0; }
+.wp { display: inline-flex; flex-direction: column; align-items: flex-start; padding: 4px 9px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); text-align: left; line-height: 1.25; }
+.wp b { font-size: .9rem; }
+.wp i { font-size: .8rem; font-style: normal; color: var(--accent); }
+.term-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.speak { flex: none; min-width: 40px; min-height: 40px; border: 1px solid var(--line); border-radius: 20px; background: var(--bg); }
+.section-title { font-size: 1.05rem; margin: 22px 0 6px; }
+.blocks { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.blocks li { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; overflow-wrap: anywhere; }
+.blocks .natural { margin: 10px 0 0; font-weight: 600; }
+.blocks .note { margin: 2px 0 0; }
+.blocks .en { font-weight: 700; }
+.blocks .fr-word { color: var(--accent); font-weight: 600; margin-left: 6px; }
+#exam-search { width: 100%; min-height: 48px; padding: 0 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }

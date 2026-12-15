@@ -26,7 +26,8 @@
     </div>
     <nav class="tabs" aria-label="Mode">
       <button data-mode="glossary" aria-pressed="true">Glossaire</button>
-      <button data-mode="cards" aria-pressed="false">Cartes mémoire</button>
+      <button data-mode="cards" aria-pressed="false">Cartes</button>
+      <button data-mode="exam" aria-pressed="false">Lire l'examen</button>
     </nav>
     <div id="filters" class="filters" aria-label="Domaines"></div>
   </header>
@@ -54,11 +55,13 @@
           <span class="face front">
             <span class="tag" id="front-tag"></span>
             <strong id="front-text"></strong>
+            <span id="front-parts"></span>
             <span class="muted">Touchez pour retourner</span>
           </span>
           <span class="face back">
             <span class="tag" id="back-tag"></span>
             <strong id="back-text"></strong>
+            <span id="back-parts"></span>
             <span id="back-use"></span>
           </span>
         </span>
@@ -69,6 +72,8 @@
         <button id="restart" class="btn">Recommencer la série</button>
       </div>
 
+      <button id="speak-card" class="link" hidden>🔊 Écouter en anglais</button>
+
       <div id="answers" class="answers">
         <button id="review" class="btn warn">À revoir</button>
         <button id="know" class="btn ok">Je maîtrise</button>
@@ -78,11 +83,21 @@
         <button id="reset" class="link">Réinitialiser ma progression</button>
       </div>
     </section>
+
+  <section id="exam" hidden>
+      <input id="exam-search" type="search" placeholder="Rechercher un mot d'énoncé…" aria-label="Rechercher" autocomplete="off">
+      <h2 class="section-title">Phrases types d'examen</h2>
+      <p class="muted">Chaque morceau anglais est traduit mot à mot, puis la phrase est donnée en français naturel.</p>
+      <ul id="sentences" class="blocks"></ul>
+      <h2 class="section-title">Mots fréquents des énoncés</h2>
+      <ul id="exam-words" class="blocks"></ul>
+    </section>
   </main>
 
   <div id="update" class="toast" hidden>Nouvelle version disponible <button id="reload" class="chip">Actualiser</button></div>
 
   <script src="data.js"></script>
+  <script src="data2.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

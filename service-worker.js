@@ -1,9 +1,9 @@
 'use strict';
 // Incrémentez VERSION à chaque modification d'un fichier de l'application.
-const VERSION = 'v1';
+const VERSION = 'v2';
 const CACHE = 'ace-' + VERSION;
 const ASSETS = [
-  './', 'index.html', 'style.css', 'data.js', 'app.js', 'manifest.json',
+  './', 'index.html', 'style.css', 'data.js', 'data2.js', 'app.js', 'manifest.json',
   './icon.svg', './icon-192.png', './icon-512.png',
   './icon-maskable-512.png', './apple-touch-icon.png'
 ];
