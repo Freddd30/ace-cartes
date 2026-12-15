@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="fr" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Glossaire ACE</title>
+  <meta name="description" content="Glossaire et cartes mémoire anglais-français pour la certification Associate Cloud Engineer.">
+  <meta name="theme-color" content="#0f1420">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="ACE Cards">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <div class="bar">
+      <h1><img src="./icon.svg" alt="" width="28" height="28"> Glossaire ACE</h1>
+      <div class="actions">
+        <button id="install" class="chip" hidden>Installer</button>
+        <button id="theme" class="icon-btn" aria-label="Changer de thème">◐</button>
+      </div>
+    </div>
+    <nav class="tabs" aria-label="Mode">
+      <button data-mode="glossary" aria-pressed="true">Glossaire</button>
+      <button data-mode="cards" aria-pressed="false">Cartes mémoire</button>
+    </nav>
+    <div id="filters" class="filters" aria-label="Domaines"></div>
+  </header>
+
+  <main>
+    <p id="ios-hint" class="notice" hidden>Sur iPhone : ouvrez dans Safari, touchez <b>Partager</b>, puis <b>Sur l'écran d'accueil</b>.
+      <button id="ios-close" class="link">OK</button></p>
+
+    <section id="glossary">
+      <input id="search" type="search" placeholder="Rechercher (anglais ou français)…" aria-label="Rechercher" autocomplete="off">
+      <p id="count" class="muted" aria-live="polite"></p>
+      <ul id="list"></ul>
+    </section>
+
+    <section id="cards" hidden>
+      <div class="progress"><div id="progress-fill"></div></div>
+      <p id="stats" class="muted" aria-live="polite"></p>
+      <div class="options">
+        <label><input type="checkbox" id="reverse"> Français → anglais</label>
+        <label><input type="checkbox" id="only-review"> Seulement « À revoir »</label>
+      </div>
+
+      <button id="card" class="card" aria-live="polite">
+        <span class="card-inner">
+          <span class="face front">
+            <span class="tag" id="front-tag"></span>
+            <strong id="front-text"></strong>
+            <span class="muted">Touchez pour retourner</span>
+          </span>
+          <span class="face back">
+            <span class="tag" id="back-tag"></span>
+            <strong id="back-text"></strong>
+            <span id="back-use"></span>
+          </span>
+        </span>
+      </button>
+
+      <div id="done" class="notice" hidden>
+        <p id="done-text"></p>
+        <button id="restart" class="btn">Recommencer la série</button>
+      </div>
+
+      <div id="answers" class="answers">
+        <button id="review" class="btn warn">À revoir</button>
+        <button id="know" class="btn ok">Je maîtrise</button>
+      </div>
+      <div class="secondary">
+        <button id="shuffle" class="link">Mélanger</button>
+        <button id="reset" class="link">Réinitialiser ma progression</button>
+      </div>
+    </section>
+  </main>
+
+  <div id="update" class="toast" hidden>Nouvelle version disponible <button id="reload" class="chip">Actualiser</button></div>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
